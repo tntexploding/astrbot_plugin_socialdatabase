@@ -189,6 +189,6 @@ class QueueWorker:
                     self._wake.wait(),
                     timeout=self.settings.retry_interval_seconds,
                 )
-            except TimeoutError:
+            except asyncio.TimeoutError:
                 pass
             self._wake.clear()

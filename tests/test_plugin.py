@@ -2,11 +2,14 @@
 
 import ast
 import asyncio
+import importlib
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from astrbot_plugin_socialdatabase.batch import create_group_batch
@@ -20,6 +23,63 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = PLUGIN_DIR / "contracts" / "import-batch-v1.schema.json"
+
+
+def _install_astrbot_stubs(monkeypatch, data_path):
+    """Install the minimum AstrBot surface needed to import plugin main."""
+
+    class FakeStar:
+        def __init__(self, context):
+            self.context = context
+
+    def handler_filter(*_args, **_kwargs):
+        return lambda handler: handler
+
+    fake_filter = SimpleNamespace(
+        command=handler_filter,
+        permission_type=handler_filter,
+        platform_adapter_type=handler_filter,
+        PermissionType=SimpleNamespace(ADMIN="admin"),
+        PlatformAdapterType=SimpleNamespace(AIOCQHTTP="aiocqhttp"),
+    )
+    fake_logger = SimpleNamespace(
+        info=lambda *_args, **_kwargs: None,
+        warning=lambda *_args, **_kwargs: None,
+        error=lambda *_args, **_kwargs: None,
+        exception=lambda *_args, **_kwargs: None,
+    )
+
+    modules = {
+        "astrbot": ModuleType("astrbot"),
+        "astrbot.api": ModuleType("astrbot.api"),
+        "astrbot.api.event": ModuleType("astrbot.api.event"),
+        "astrbot.api.star": ModuleType("astrbot.api.star"),
+        "astrbot.core": ModuleType("astrbot.core"),
+        "astrbot.core.utils": ModuleType("astrbot.core.utils"),
+        "astrbot.core.utils.astrbot_path": ModuleType(
+            "astrbot.core.utils.astrbot_path"
+        ),
+    }
+    for package_name in (
+        "astrbot",
+        "astrbot.api",
+        "astrbot.core",
+        "astrbot.core.utils",
+    ):
+        modules[package_name].__path__ = []
+
+    modules["astrbot.api"].AstrBotConfig = dict
+    modules["astrbot.api"].logger = fake_logger
+    modules["astrbot.api.event"].AstrMessageEvent = object
+    modules["astrbot.api.event"].filter = fake_filter
+    modules["astrbot.api.star"].Context = object
+    modules["astrbot.api.star"].Star = FakeStar
+    modules["astrbot.core.utils.astrbot_path"].get_astrbot_data_path = lambda: str(
+        data_path
+    )
+
+    for module_name, module in modules.items():
+        monkeypatch.setitem(sys.modules, module_name, module)
 
 
 def _payload():
@@ -201,6 +261,83 @@ def test_queue_quarantines_malformed_entry(tmp_path):
 
     assert store.pending_items() == []
     assert store.counts() == {"pending": 0, "rejected": 1}
+
+
+def test_plugin_initialize_starts_queue_worker_once(tmp_path, monkeypatch):
+    _install_astrbot_stubs(monkeypatch, tmp_path / "astrbot-data")
+    module_name = "astrbot_plugin_socialdatabase.main"
+    sys.modules.pop(module_name, None)
+    plugin_module = importlib.import_module(module_name)
+    starts = 0
+
+    async def exercise():
+        nonlocal starts
+        plugin = plugin_module.Main(object(), {})
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def run_forever():
+            nonlocal starts
+            starts += 1
+            started.set()
+            await release.wait()
+
+        monkeypatch.setattr(plugin.worker, "run_forever", run_forever)
+        await plugin.initialize()
+        first_task = plugin._worker_task
+        await started.wait()
+        await plugin.initialize()
+
+        assert plugin._worker_task is first_task
+        release.set()
+        await first_task
+
+    try:
+        asyncio.run(exercise())
+    finally:
+        sys.modules.pop(module_name, None)
+
+    assert starts == 1
+
+
+def test_worker_survives_python_310_asyncio_timeout(tmp_path, monkeypatch):
+    import astrbot_plugin_socialdatabase.uploader as uploader_module
+
+    class LegacyAsyncioTimeoutError(Exception):
+        pass
+
+    wait_calls = 0
+    worker_holder = {}
+
+    async def legacy_wait_for(awaitable, timeout):
+        nonlocal wait_calls
+        del timeout
+        wait_calls += 1
+        awaitable.close()
+        if wait_calls == 1:
+            raise LegacyAsyncioTimeoutError
+        worker_holder["worker"].stop()
+
+    async def exercise():
+        settings = PluginSettings(retry_interval_seconds=1)
+        worker = QueueWorker(
+            QueueStore(tmp_path / "plugin-data"),
+            UploadClient(settings),
+            settings,
+        )
+        worker_holder["worker"] = worker
+        await worker.run_forever()
+
+    monkeypatch.setattr(
+        uploader_module.asyncio,
+        "TimeoutError",
+        LegacyAsyncioTimeoutError,
+    )
+    monkeypatch.setattr(uploader_module.asyncio, "wait_for", legacy_wait_for)
+
+    asyncio.run(exercise())
+
+    assert wait_calls == 2
 
 
 def test_plugin_distribution_contract_is_self_contained():

@@ -64,9 +64,8 @@ class Main(Star):
             f"{type(error).__name__}: {error}"
         )
 
-    @filter.on_astrbot_loaded()
-    async def on_astrbot_loaded(self):
-        """Start the retry worker only after AstrBot has initialized."""
+    async def initialize(self) -> None:
+        """Start retry work whenever this plugin instance is activated."""
 
         if self._worker_task is None or self._worker_task.done():
             self._worker_task = asyncio.create_task(

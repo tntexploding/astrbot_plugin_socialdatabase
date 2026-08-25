@@ -2,6 +2,11 @@
 
 本项目遵循语义化版本。
 
+## Unreleased
+
+- 修复 Python 3.10 中后台队列在首次空闲超时后退出的问题。
+- 在插件激活和 WebUI 热重载时通过 `initialize()` 启动后台上传任务。
+
 ## 0.8.0 - 2026-08-25
 
 - 从 SocialDatabase 主仓库分离为独立 AstrBot 插件仓库。
