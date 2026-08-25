@@ -1,4 +1,10 @@
+<p align="center">
+  <img src="logo.png" alt="SocialDatabase 数据同步插件图标" width="160">
+</p>
+
 # SocialDatabase 数据同步
+
+> AstrBot 插件标识：`tntexploding/astrbot_plugin_socialdatabase`
 
 这是一个独立的 [AstrBot](https://github.com/AstrBotDevs/AstrBot) 插件。它通过
 OneBot v11 `aiocqhttp` 适配器按需读取群成员，把每个群转换为一个版本化 JSON
@@ -16,6 +22,9 @@ SocialDatabase 只负责认证、校验、幂等导入、非破坏合并和查�
 - 可访问的 SocialDatabase HTTP 服务；公网部署必须使用 HTTPS
 
 ## 安装
+
+插件被官方市场收录后，可在 AstrBot WebUI 插件市场中搜索
+“SocialDatabase 数据同步”安装。
 
 在 AstrBot WebUI 中使用仓库地址安装：
 
@@ -55,6 +64,13 @@ git clone https://github.com/tntexploding/astrbot_plugin_socialdatabase.git
 - `/socialdb_status`：显示 pending、rejected、令牌配置状态和最近上传结果；不显示令牌值。
 
 插件不会自动定时采集。后台任务只重试已经持久化的批次。
+
+## 数据与权限边界
+
+只有 AstrBot 管理员主动执行采集命令时，插件才会通过当前
+`aiocqhttp` 适配器读取群列表、群资料和群成员资料。采集结果仅发送到管理员
+配置的 `server_url`；插件不连接第三方统计服务，也不会把 `api_token` 写入
+批次、日志或命令响应。部署者应确认自己有权处理对应群成员数据。
 
 ## 队列与故障恢复
 
@@ -113,6 +129,9 @@ python -m pytest
 
 纯模块测试不要求启动 AstrBot；发布前仍应按照 AstrBot 官方开发文档，在真实
 AstrBot 与实际 OneBot 实现中完成插件加载、重载及命令联调。
+
+维护者发布到官方插件市场时，请使用仓库内的
+[发布清单](PUBLISHING.md)核对版本、身份和提交步骤。
 
 ## License
 
