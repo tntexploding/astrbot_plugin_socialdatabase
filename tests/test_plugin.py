@@ -357,7 +357,7 @@ def test_plugin_distribution_contract_is_self_contained():
         "no_cache",
     }
     assert "name: astrbot_plugin_socialdatabase" in metadata
-    assert "version: 0.8.0" in metadata
+    assert "version: 0.8.1" in metadata
     assert (
         "repo: https://github.com/tntexploding/astrbot_plugin_socialdatabase"
         in metadata

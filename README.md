@@ -88,6 +88,10 @@ AstrBot 备份。网络超时、401、403、429 和服务端故障会保留原�
 | --- | --- | --- |
 | 0.8.x | `>=4.17,<5` | JSON v1，服务端 `>=0.8.0` |
 
+首次连接真实 AstrBot、OneBot 与服务端时，按 SocialDatabase `v0.8.0` 的
+[联合调试清单](https://github.com/tntexploding/SocialDatabase/blob/v0.8.0/docs/joint-debugging.md)
+验证热重载、离线队列、幂等导入和历史关系保留。
+
 ## 令牌轮换
 
 1. 服务端同时接受新、旧令牌。
