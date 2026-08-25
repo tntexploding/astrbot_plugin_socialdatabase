@@ -1,6 +1,17 @@
-name: helloworld # 插件唯一识别名，以 astrbot_plugin_ 前缀开头
-display_name: helloworld # 用于展示的名字，可以是方便人类阅读的名字（需要版本 >= v4.5.0，低版本不会报错，请放心填写）
-desc: AstrBot 插件示例。 # 插件简短描述
-version: v1.3.0 # 插件版本号。格式：v1.1.1 或者 v1.1
-author: Soulter # 作者
-repo: https://github.com/Soulter/helloworld # 插件的仓库地址
+name: astrbot_plugin_socialdatabase
+display_name: SocialDatabase 数据同步
+short_desc: 采集 OneBot 群成员并可靠上传到 SocialDatabase。
+desc: >-
+  管理员按需采集当前群或全部群成员；每群生成稳定 JSON v1 批次，先写入
+  AstrBot 插件数据目录，再以超时、持久重试和 rejected 队列可靠上传。
+version: 0.8.0
+author: tntexploding
+repo: https://github.com/tntexploding/astrbot_plugin_socialdatabase
+social_link: https://github.com/tntexploding
+astrbot_version: ">=4.17,<5"
+support_platforms:
+  - aiocqhttp
+tags:
+  - 数据同步
+  - 群成员
+  - OneBot
