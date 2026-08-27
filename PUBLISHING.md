@@ -11,7 +11,7 @@
 | `plugin_id` | `tntexploding/astrbot_plugin_socialdatabase` |
 | `author` | `tntexploding` |
 | `name` | `astrbot_plugin_socialdatabase` |
-| `version` | `0.8.2` |
+| `version` | `0.8.3` |
 | `repo` | `https://github.com/tntexploding/astrbot_plugin_socialdatabase` |
 | `support_platforms` | `aiocqhttp` |
 | `astrbot_version` | `>=4.17,<5` |

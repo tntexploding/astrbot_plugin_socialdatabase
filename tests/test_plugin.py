@@ -300,6 +300,62 @@ def test_plugin_initialize_starts_queue_worker_once(tmp_path, monkeypatch):
     assert starts == 1
 
 
+def test_admin_collection_commands_stop_event_and_fail_closed(
+    tmp_path,
+    monkeypatch,
+):
+    _install_astrbot_stubs(monkeypatch, tmp_path / "astrbot-data")
+    module_name = "astrbot_plugin_socialdatabase.main"
+    sys.modules.pop(module_name, None)
+    plugin_module = importlib.import_module(module_name)
+
+    class FakeEvent:
+        def __init__(self, group_id):
+            self.group_id = group_id
+            self.stop_calls = 0
+
+        def stop_event(self):
+            self.stop_calls += 1
+
+        def get_group_id(self):
+            return self.group_id
+
+        def plain_result(self, message):
+            return message
+
+    async def collect_results(handler):
+        return [result async for result in handler]
+
+    plugin = plugin_module.Main(
+        object(),
+        {
+            "allowed_group_ids": ["allowed-group"],
+            "collect_all_enabled": False,
+        },
+    )
+    current_event = FakeEvent("blocked-group")
+    all_event = FakeEvent(None)
+
+    try:
+        current_results = asyncio.run(
+            collect_results(plugin.collect_current_group(current_event))
+        )
+        all_results = asyncio.run(
+            collect_results(plugin.collect_all_groups(all_event))
+        )
+        with pytest.raises(PermissionError, match="allowed_group_ids"):
+            asyncio.run(
+                plugin._collect_group(object(), "blocked-group")
+            )
+    finally:
+        sys.modules.pop(module_name, None)
+
+    assert current_event.stop_calls == 1
+    assert all_event.stop_calls == 1
+    assert current_results == ["当前群不在 SocialDatabase 采集白名单中。"]
+    assert all_results == ["批量采集已关闭。"]
+
+
 def test_worker_survives_python_310_asyncio_timeout(tmp_path, monkeypatch):
     import astrbot_plugin_socialdatabase.uploader as uploader_module
 
@@ -350,6 +406,8 @@ def test_plugin_distribution_contract_is_self_contained():
     assert set(schema) == {
         "server_url",
         "api_token",
+        "allowed_group_ids",
+        "collect_all_enabled",
         "producer",
         "request_timeout_seconds",
         "retry_interval_seconds",
@@ -357,7 +415,7 @@ def test_plugin_distribution_contract_is_self_contained():
         "no_cache",
     }
     assert "name: astrbot_plugin_socialdatabase" in metadata
-    assert "version: 0.8.2" in metadata
+    assert "version: 0.8.3" in metadata
     assert (
         "repo: https://github.com/tntexploding/astrbot_plugin_socialdatabase"
         in metadata
@@ -434,3 +492,20 @@ def test_real_http_client_posts_json_contract_with_bearer_token():
 def test_plugin_settings_reject_invalid_values(overrides, message):
     with pytest.raises(ValueError, match=message):
         PluginSettings(**overrides)
+
+
+def test_plugin_settings_normalize_fail_closed_collection_controls():
+    defaults = PluginSettings.from_mapping({})
+    configured = PluginSettings.from_mapping(
+        {
+            "allowed_group_ids": [" 12345 ", 67890, ""],
+            "collect_all_enabled": "true",
+            "no_cache": "false",
+        }
+    )
+
+    assert defaults.allowed_group_ids == frozenset()
+    assert defaults.collect_all_enabled is False
+    assert configured.allowed_group_ids == frozenset({"12345", "67890"})
+    assert configured.collect_all_enabled is True
+    assert configured.no_cache is False

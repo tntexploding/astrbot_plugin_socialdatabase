@@ -48,6 +48,8 @@ git clone https://github.com/tntexploding/astrbot_plugin_socialdatabase.git
 
 - `server_url`：SocialDatabase 根地址，不要附加 API 路径。
 - `api_token`：服务端 Bearer 令牌；留空时仍允许采集入队，但不会上传。
+- `allowed_group_ids`：允许采集的群号；空列表拒绝所有群。
+- `collect_all_enabled`：是否允许批量采集，默认关闭；开启后仍只处理白名单群。
 - `producer`：稳定的数据生产方名称，默认 `astrbot-socialdatabase`。
 - `request_timeout_seconds`：OneBot 调用和 HTTP 请求总超时。
 - `retry_interval_seconds`：首次重试及空闲轮询间隔。
@@ -58,16 +60,17 @@ git clone https://github.com/tntexploding/astrbot_plugin_socialdatabase.git
 
 ## 管理员命令
 
-- `/socialdb_collect`：采集当前群，每群生成一个 JSON v1 批次。
-- `/socialdb_collect_all`：顺序采集机器人已加入的全部群，每群独立入队。
+- `/socialdb_collect`：仅在当前群属于采集白名单时生成一个 JSON v1 批次。
+- `/socialdb_collect_all`：需显式启用，只采集机器人已加入且位于白名单中的群。
 - `/socialdb_flush`：忽略退避时间，立即尝试当前队列的一轮批次。
 - `/socialdb_status`：显示 pending、rejected、令牌配置状态和最近上传结果；不显示令牌值。
 
 插件不会自动定时采集。后台任务只重试已经持久化的批次。
+全部管理员命令会显式截断当前消息事件，不继续进入 AstrBot 的 LLM 流程。
 
 ## 数据与权限边界
 
-只有 AstrBot 管理员主动执行采集命令时，插件才会通过当前
+只有 AstrBot 管理员主动执行采集命令且目标群位于显式白名单时，插件才会通过当前
 `aiocqhttp` 适配器读取群列表、群资料和群成员资料。采集结果仅发送到管理员
 配置的 `server_url`；插件不连接第三方统计服务，也不会把 `api_token` 写入
 批次、日志或命令响应。部署者应确认自己有权处理对应群成员数据。

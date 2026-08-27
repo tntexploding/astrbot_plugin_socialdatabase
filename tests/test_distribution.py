@@ -12,7 +12,7 @@ import yaml
 PLUGIN_DIR = Path(__file__).resolve().parents[1]
 PLUGIN_NAME = "astrbot_plugin_socialdatabase"
 PLUGIN_AUTHOR = "tntexploding"
-PLUGIN_VERSION = "0.8.2"
+PLUGIN_VERSION = "0.8.3"
 PLUGIN_REPO = "https://github.com/tntexploding/astrbot_plugin_socialdatabase"
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 FORBIDDEN_PARTS = {

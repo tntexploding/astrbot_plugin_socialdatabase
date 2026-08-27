@@ -104,6 +104,9 @@ class Main(Star):
         *,
         known_group_name: Any = None,
     ) -> tuple[str, int, int]:
+        normalized_group_id = str(group_id or "").strip()
+        if normalized_group_id not in self.settings.allowed_group_ids:
+            raise PermissionError("目标群不在 allowed_group_ids 中")
         onebot_group_id = self._onebot_group_id(group_id)
         group_name = known_group_name
         if group_name is None:
@@ -144,9 +147,13 @@ class Main(Star):
     async def collect_current_group(self, event: AstrMessageEvent):
         """采集当前群成员并持久化为一个待发送批次。"""
 
+        event.stop_event()
         group_id = event.get_group_id()
         if not group_id:
             yield event.plain_result("请在群聊中执行此命令。")
+            return
+        if str(group_id).strip() not in self.settings.allowed_group_ids:
+            yield event.plain_result("当前群不在 SocialDatabase 采集白名单中。")
             return
         try:
             batch_id, records, skipped = await self._collect_group(
@@ -168,6 +175,13 @@ class Main(Star):
     async def collect_all_groups(self, event: AstrMessageEvent):
         """逐群采集机器人已加入的全部群，每群生成一个独立批次。"""
 
+        event.stop_event()
+        if not self.settings.collect_all_enabled:
+            yield event.plain_result("批量采集已关闭。")
+            return
+        if not self.settings.allowed_group_ids:
+            yield event.plain_result("采集白名单为空，未读取任何群。")
+            return
         try:
             groups = await self._call_onebot(event, "get_group_list")
         except Exception as exc:
@@ -178,10 +192,13 @@ class Main(Star):
             yield event.plain_result("读取群列表失败：接口未返回数组。")
             return
 
-        queued = records = skipped = failed = 0
+        queued = records = skipped = failed = excluded = 0
         for group in groups:
             if not isinstance(group, Mapping) or not group.get("group_id"):
                 failed += 1
+                continue
+            if str(group["group_id"]).strip() not in self.settings.allowed_group_ids:
+                excluded += 1
                 continue
             try:
                 _, group_records, group_skipped = await self._collect_group(
@@ -198,7 +215,8 @@ class Main(Star):
             skipped += group_skipped
         yield event.plain_result(
             f"采集完成：已持久化 {queued} 个群、{records} 条记录，"
-            f"跳过 {skipped} 条，失败 {failed} 个群。"
+            f"跳过 {skipped} 条，白名单外 {excluded} 个群，"
+            f"失败 {failed} 个群。"
         )
 
     @filter.permission_type(filter.PermissionType.ADMIN)
@@ -207,6 +225,7 @@ class Main(Star):
     async def flush_queue(self, event: AstrMessageEvent):
         """忽略退避时间，立即处理一轮待发送批次。"""
 
+        event.stop_event()
         result = await self.worker.run_once(include_deferred=True)
         yield event.plain_result(
             f"本轮尝试 {result.attempted} 个批次："
@@ -220,6 +239,7 @@ class Main(Star):
     async def queue_status(self, event: AstrMessageEvent):
         """显示不包含令牌的队列与最近上传状态。"""
 
+        event.stop_event()
         counts = self.store.counts()
         token_state = "已配置" if self.settings.api_token else "未配置"
         yield event.plain_result(

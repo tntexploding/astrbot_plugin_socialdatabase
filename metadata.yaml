@@ -2,11 +2,11 @@ name: astrbot_plugin_socialdatabase
 display_name: SocialDatabase 数据同步
 short_desc: 按需采集 OneBot 群成员，持久排队并上传到 SocialDatabase。
 desc: >-
-  通过 OneBot v11 aiocqhttp 按需采集当前群或全部群成员；每群生成稳定
-  JSON v1 批次，先写入 AstrBot plugin_data 持久队列，再通过认证 HTTP
-  接口上传到 SocialDatabase。支持超时重试、指数退避、rejected 隔离和
+  通过 OneBot v11 aiocqhttp 按需采集白名单内的当前群或显式启用的批量群成员；
+  每群生成稳定 JSON v1 批次，先写入 AstrBot plugin_data 持久队列，再通过认证
+  HTTP 接口上传到 SocialDatabase。支持超时重试、指数退避、rejected 隔离和
   队列状态命令；不自动定时采集，也不会因批次缺少成员删除历史关系。
-version: 0.8.2
+version: 0.8.3
 author: tntexploding
 repo: https://github.com/tntexploding/astrbot_plugin_socialdatabase
 social_link: https://github.com/tntexploding

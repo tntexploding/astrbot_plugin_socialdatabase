@@ -12,6 +12,19 @@
     "obvious_hint": true,
     "default": ""
   },
+  "allowed_group_ids": {
+    "description": "允许采集的 QQ 群号",
+    "type": "list",
+    "hint": "必须显式填写；空列表拒绝所有群，查询权限不受此项影响。",
+    "obvious_hint": true,
+    "default": []
+  },
+  "collect_all_enabled": {
+    "description": "允许使用批量采集命令",
+    "type": "bool",
+    "hint": "默认关闭；开启后 /socialdb_collect_all 仍只处理采集白名单中的群。",
+    "default": false
+  },
   "producer": {
     "description": "稳定的数据生产方名称",
     "type": "string",
