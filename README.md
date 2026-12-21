@@ -138,4 +138,4 @@ AstrBot 与实际 OneBot 实现中完成插件加载、重载及命令联调。
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.0（MIT + NO CLAUDE）](LICENSE)
